@@ -49,31 +49,45 @@ In browsers that support [WebMCP](https://github.com/webmachinelearning/webmcp) 
 
 `convert_files` feeds the files to the page's own pipeline, so the person sees the same file list and progress. Files are converted in the browser tab, not on a server, and the outputs go only to the agent that called the tool. A quality argument applies to that call only: the person's saved quality and earlier files are left alone. The person's own files never reach the agent: files they add while a call runs are held off until it ends, and a tool with a start button refuses the call while their files are loaded there, since pressing it would convert them too. Tools that need choices made on the page (which PDF pages to rotate, reorder, delete or extract) report that rather than guess. Browsers without WebMCP ignore the module.
 
+### MCP App (prototype)
+
+[mcp-app/](mcp-app/) is a separate Node project (its own `package.json`, lockfile and `vercel.json`, Node 22.x) that offers a small part of IrisFiles to chat hosts that support MCP Apps. Its server exposes one tool, `open_converter`, with an optional `target` argument (`jpg`, `png`, `webp`, `merge-pdf` or `zip`). The tool shows a converter view in the host's sandboxed iframe, where the person's files are converted on their device; the tool takes no file arguments and the server only serves static HTML. It is kept out of the static site's deploy by the root `.vercelignore`. See [mcp-app/README.md](mcp-app/README.md) for how to run, test, deploy and connect it, and for its known gaps.
+
 ## Usage
 
 ```bash
-# Install dev dependencies (serve, for local preview)
+# Install dev dependencies (serve, Playwright, esbuild and the libraries build.sh bundles)
 npm install
 
-# Start local dev server
+# Start the local dev server on :3000 with the headers from vercel.json, CSP included
+npm run dev
+
+# Or serve the files without those headers (clean URLs come from serve.json)
 npx serve . -p 3000
 
-# Run validation suite (155 pages, SEO meta, JSON-LD, internal links, sitemap)
+# Run the unit specs, the validation suite (155 pages, SEO meta, JSON-LD,
+# internal links, sitemap, stylesheet versions, CSP) and the SEO copy checks.
+# The validation suite starts its own server on :3987.
 npm test
 
-# Run the Playwright end-to-end suite (spins up a server on :3988)
+# Run the Playwright end-to-end suite (Chromium; spins up a server on :3988)
 npm run test:e2e
 
-# Build (only needed if updating WASM or fflate)
+# Build (only needed if updating the HEIC WASM build, fflate or gifenc)
 bash build.sh
+
+# After editing any stylesheet other than css/style.css, refresh the ?v= cache-buster
+node scripts/css-version.mjs --write
 ```
 
 No build step is required for day-to-day development: edit HTML/JS/CSS and refresh. The live site is static and deploys from `main` on Vercel.
 
+There is no CI. [.githooks/pre-push](.githooks/pre-push) runs `npm test` and the Playwright suite when `main` is pushed; activate it with `git config core.hooksPath .githooks`. [scripts/merge-pr.sh](scripts/merge-pr.sh) runs both suites against a pull request's merge result and merges it only if they pass. [playwright.config.mjs](playwright.config.mjs) documents the `IRIS_TEST_*` variables (port, server reuse, workers, retries, a deployed base URL, opt-in evidence specs).
+
 ## Technology
 
 - **Image encoding:** Browser Canvas API (`toBlob`)
-- **HEIC decoding:** [heic-to](https://github.com/nicolo-ribaudo/heic-to) (WebAssembly, libheif 1.21.2, lazy-loaded ~2.5MB)
+- **HEIC decoding:** [heic-to](https://github.com/hoppergee/heic-to) (WebAssembly, libheif 1.21.2, lazy-loaded ~2.5MB from jsDelivr, with the committed copy in `wasm/heic/` as fallback)
 - **Background removal:** BiRefNet-lite 512 fp16/WebGPU best-quality path, U²-Netp ONNX/WASM fast fallback, guided-filter edge refinement, editable alpha matte, full-resolution compositing
 - **Video:** FFmpeg.wasm (lazy-loaded from jsDelivr CDN)
 - **Video-to-audio:** Web Audio API + lamejs/WAV fast path, FFmpeg.wasm fallback
@@ -109,27 +123,36 @@ The project's principles: no ads, no tracking, no data collection, and no artifi
 
 ## Architecture
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed technical architecture: module structure, conversion pipeline, JS patterns, CDN loading strategy, and per-tool documentation.
+See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed technical architecture: module structure, conversion pipeline, JS patterns, CDN loading strategy, and per-tool documentation. [AGENTS.md](AGENTS.md) holds the working notes for coding agents: commands, conventions, generated files and what not to do without the owner.
 
 ## Project structure
 
 Everything at the repo root is published: `vercel.json` sets `"outputDirectory": "."`, so a page's
 filename *is* its URL. Root HTML files cannot be moved into subdirectories without changing live
-URLs and breaking `sitemap.xml`.
+URLs and breaking `sitemap.xml`. The exceptions are the paths listed in `.vercelignore` (`test`,
+`scripts`, `mcp-app`, `playwright.config.mjs` and the local-only working files below), which are
+kept out of the deploy.
 
 ```
 irisfiles/
   index.html              # Landing page with smart drop + tool matrix
   about.html, privacy.html
+  verify-local-file-conversion.html  # Guide: how to check that a converter does not upload files
   *.html                  # 151 tool pages (one per tool), 132 of them <from>-to-<to>
   css/style.css           # Main stylesheet shim (versioned imported sheets)
+  css/style-base.css, css/theme-overhaul.css  # The sheets the shim imports
   css/high-value-tools.css # Additional UI for PDF/high-value/background-removal tools
+  css/file-focus.css, css/pdf-rotate.css      # Sheets for the file-focus panel and Rotate PDF
   js/                     # Flat vanilla-JS modules grouped by filename stem
     converter.js          # Core: format detection, Canvas encode, download, ZIP
     ui.js                 # Image converter UI (drag-drop, queue, progress)
     heic-worker.js        # Lazy HEIC WASM loader
     smart-drop.js         # Landing page: magic byte detection, IndexedDB routing
     high-value-landing.js # Adds new tool rows + smart-drop destination handoff
+    landing-boot.js, landing-file-workspace.js  # Landing-page bootstrap and active-file workspace
+    pending-store.js      # IndexedDB handoff store for files carried from one page to the next
+    file-focus.js         # Keeps the selected file and its next actions across tool pages
+    webmcp.js             # WebMCP page tools (find_tool, get_page_info, convert_files), on every page
     background-removal-engine.js # BiRefNet/U²-Net inference, refinement, compositing, mask edits
     background-removal-ui.js     # Background-removal editor and download flow
     ffmpeg-shared.js      # Shared FFmpeg.wasm loader for video/audio tools
@@ -137,6 +160,8 @@ irisfiles/
     image-ocr-engine.js   # Image-to-text OCR preprocessing + Tesseract
     ico-engine.js         # Multi-resolution ICO writer
     animation.js          # Animated GIF/WebP/APNG detection
+    tiff-decoder.js       # Baseline TIFF decoder for browsers without native TIFF support
+    archive-name.js       # ZIP member-name sanitizer
     pdf-tools-engine.js   # PDF page edits/text/compression
     html-pdf-engine.js    # Sanitized local HTML-to-PDF rendering
     device-tier.js, meta-panel.js, notice-ui.js, ux-page.js, cities-geo.js
@@ -148,18 +173,30 @@ irisfiles/
   wasm/heic/              # HEIC decoder fallback, CSP-safe build (committed, ~2.6MB)
   data/file-signatures.json   # Magic-byte table, generated by scripts/build-file-sigs.js
   scripts/build-file-sigs.js  # Regenerates data/file-signatures.json
+  scripts/css-version.mjs     # Computes and writes the stylesheet ?v= cache-buster
+  scripts/merge-pr.sh         # Tests a pull request's merge result, then merges it
   img/                    # og-default.png, favicon sources
   test/validate.mjs       # Validation suite (155 pages, SEO/links/sitemap/CSP)
+  test/archive-name.mjs, test/rtf-codepages.mjs  # node:test unit specs
+  test/seo-treatment.mjs  # Pins the copy and FAQ markup of seven pages
+  test/server.mjs         # Static server that sends vercel.json's headers (npm run dev, e2e)
   test/e2e/               # Playwright specs, driven by playwright.config.mjs
-  reddit/                 # One-off launch promotion, not part of the site
-  patrol.sh, PATROL.md    # Optional automated code patrol (see PATROL.md)
+  test/fixtures/          # Sample files for the tests
+  mcp-app/                # MCP App prototype: separate Node project, see mcp-app/README.md
+  .githooks/pre-push      # Test gate for pushes to main (opt-in via core.hooksPath)
   THIRD_PARTY.md          # Licenses of bundled third-party code
-  build.sh                # One-shot: copy WASM + bundle fflate from node_modules
+  licenses/               # LGPL-3.0 and GPL-3.0 texts for the HEIC decoder
+  build.sh                # One-shot: copy WASM + bundle fflate and gifenc from node_modules
   vercel.json             # Clean URLs, CSP headers, WASM/model CDN permissions
+  .vercelignore           # Paths kept out of the deploy
   serve.json              # Clean URLs for local `npx serve`
   sitemap.xml             # 155 URLs
   robots.txt
 ```
+
+`.gitignore` keeps a few local-only working files out of the repository (`PATROL.md`, `patrol.sh`,
+`reddit/`, `docs/` and a local agent-notes file). The pre-push hook and some comments refer to them;
+a fresh clone does not have them, and the hook skips the patrol step when `patrol.sh` is absent.
 
 ## License
 
