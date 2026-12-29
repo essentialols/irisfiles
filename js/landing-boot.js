@@ -2,6 +2,7 @@ import { applyPageUX } from './ux-page.js';
 import { initSmartDrop } from './smart-drop.js';
 import { enhanceLanding } from './high-value-landing.js';
 import { initLandingFileWorkspace } from './landing-file-workspace.js';
+import { proIsLive } from './pro-config.js';
 
 // The extended file-signature catalog is imported reference data and includes a
 // handful of historical vendor-name typos. Keep detection data untouched while
@@ -40,6 +41,12 @@ if (pickerPanel) {
 initSmartDrop();
 enhanceLanding();
 initLandingFileWorkspace();
+
+// Paid tier, off unless pro-config.js is switched on: the checkout sends the
+// buyer back here with their licence key in the URL fragment.
+if (proIsLive()) {
+  import('./pro-ui.js').then(m => m.activateFromUrl()).catch(() => {});
+}
 
 // FAQ accordion
 document.querySelectorAll('.faq-question').forEach(btn => {

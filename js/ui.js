@@ -12,6 +12,7 @@ import { animatedImageKind } from './animation.js';
 import { loadPendingFiles } from './smart-drop.js';
 import { checkWorkload } from './device-tier.js';
 import { showPersistentNotice } from './notice-ui.js';
+import { proIsLive } from './pro-config.js';
 
 // Populated by each page's inline script
 let PAGE_CONFIG = {
@@ -139,6 +140,20 @@ export function init() {
   loadPendingFiles().then(files => {
     if (files && files.length > 0) handleFiles(files);
   }).catch(() => {});
+
+  // Paid tier, off unless pro-config.js is switched on: folder mode. It runs
+  // each file through convertOne(), the same path a dropped file takes.
+  if (proIsLive()) {
+    import('./folder-mode.js').then(({ initFolderMode }) => initFolderMode({
+      acceptList: (fileInput.getAttribute('accept') || '').split(','),
+      targetExt: PAGE_CONFIG.targetExt,
+      convertOne: async (file) => {
+        validateFile(file);
+        const { blob, format } = await convertOne(file, getQuality());
+        return PAGE_CONFIG.mode === 'compress' ? { data: blob, ext: format.ext } : blob;
+      },
+    })).catch(() => {});
+  }
 }
 
 function handleFiles(files) {
@@ -242,9 +257,34 @@ async function processQueue() {
   }
 }
 
-async function processFile(entry) {
-  const fmt = await detectFormat(entry.file);
-  entry.detectedFormat = fmt;
+const FORMAT_NAMES = {
+  'image/jpeg': 'JPG', 'image/png': 'PNG', 'image/webp': 'WebP', 'image/gif': 'GIF',
+  'image/bmp': 'BMP', 'image/avif': 'AVIF', 'image/heic': 'HEIC', 'image/heif': 'HEIC',
+  'image/tiff': 'TIFF', 'image/x-icon': 'ICO', 'image/svg+xml': 'SVG',
+};
+
+function formatName(mime) {
+  return FORMAT_NAMES[mime] || String(mime).replace(/^[a-z]+\//, '').toUpperCase();
+}
+
+/**
+ * A visitor who drops the wrong file should read what it is and where to go,
+ * not a pair of mime types. The "links above" are the current-file panel that
+ * file-focus.js renders over the drop zone for any recognised file.
+ */
+export function wrongFormatMessage(gotMime, acceptedMimes) {
+  const accepted = [...new Set(acceptedMimes.map(formatName))].join(' or ');
+  return `This is a ${formatName(gotMime)} file, and this page converts ${accepted}. Use the links above to convert it.`;
+}
+
+/**
+ * Convert one file with this page's settings. The page queue and folder mode
+ * both go through here, so a folder converts exactly as a dropped file does.
+ * @returns {Promise<{blob: Blob, name: string, format: {mime: string, ext: string}}>}
+ */
+export async function convertOne(file, quality, { onFormat, onStatus, onProgress } = {}) {
+  const fmt = await detectFormat(file);
+  onFormat?.(fmt);
 
   if (!fmt) {
     throw new Error('Unrecognized image format');
@@ -257,7 +297,7 @@ async function processFile(entry) {
   // Canvas keeps only the first frame, so re-encoding an animated source would come
   // out as a still with no warning. Same refusal as Resize Image.
   if (PAGE_CONFIG.mode === 'compress') {
-    const animated = await animatedImageKind(entry.file);
+    const animated = await animatedImageKind(file);
     if (animated) {
       throw new Error(`Animated ${animated} cannot be compressed without discarding frames. Use a single-frame image instead.`);
     }
@@ -266,27 +306,34 @@ async function processFile(entry) {
   // Validate source format (skip in compress mode)
   if (PAGE_CONFIG.mode !== 'compress' && PAGE_CONFIG.sourceFormats.length > 0) {
     if (!PAGE_CONFIG.sourceFormats.includes(fmt.mime)) {
-      throw new Error(`Expected ${PAGE_CONFIG.sourceFormats.join(' or ')}, got ${fmt.mime}`);
+      throw new Error(wrongFormatMessage(fmt.mime, PAGE_CONFIG.sourceFormats));
     }
   }
 
-  entry.outputName = outputFilename(entry.file.name, targetExt);
-  const quality = getQuality();
-
+  const name = outputFilename(file.name, targetExt);
+  let blob;
   if (needsHeicDecoder(fmt.mime)) {
-    entry.statusText = 'Loading HEIC engine...';
-    updateFileItem(entry);
-    entry.outputBlob = await convertHeic(entry.file, targetMime, quality, (pct) => {
-      entry.statusText = null;
-      entry.progress = pct;
-      updateFileItem(entry);
+    onStatus?.('Loading HEIC engine...');
+    blob = await convertHeic(file, targetMime, quality, (pct) => {
+      onStatus?.(null);
+      onProgress?.(pct);
     });
   } else {
-    entry.progress = 30;
-    updateFileItem(entry);
-    entry.outputBlob = await convertWithCanvas(entry.file, targetMime, quality);
-    entry.progress = 100;
+    onProgress?.(30);
+    blob = await convertWithCanvas(file, targetMime, quality);
+    onProgress?.(100);
   }
+  return { blob, name, format: fmt };
+}
+
+async function processFile(entry) {
+  const { blob, name } = await convertOne(entry.file, getQuality(), {
+    onFormat: (fmt) => { entry.detectedFormat = fmt; },
+    onStatus: (text) => { entry.statusText = text; updateFileItem(entry); },
+    onProgress: (pct) => { entry.progress = pct; updateFileItem(entry); },
+  });
+  entry.outputName = name;
+  entry.outputBlob = blob;
 }
 
 function renderFileItem(entry) {

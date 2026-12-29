@@ -4,6 +4,7 @@
  */
 
 import { storePendingFiles, takePendingFiles, clearPendingFiles } from './pending-store.js';
+import { notifyDownload } from './result-moment.js';
 
 const SIGS = [
   { mime: 'image/heic', ext: 'heic', label: 'HEIC', offsets: [[4,[0x66,0x74,0x79,0x70,0x68,0x65,0x69,0x63]],[4,[0x66,0x74,0x79,0x70,0x68,0x65,0x69,0x78]],[4,[0x66,0x74,0x79,0x70,0x68,0x65,0x76,0x63]],[4,[0x66,0x74,0x79,0x70,0x6d,0x69,0x66,0x31]],[4,[0x66,0x74,0x79,0x70,0x6d,0x73,0x66,0x31]],[4,[0x66,0x74,0x79,0x70,0x68,0x65,0x69,0x66]],[4,[0x66,0x74,0x79,0x70,0x68,0x65,0x76,0x78]]] },
@@ -892,6 +893,7 @@ function triggerDownload(blob, filename) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  notifyDownload();
 }
 
 async function runInlineConversion(file, sourceMime, resolved, routePanel, onDismiss) {
@@ -1252,6 +1254,7 @@ async function runInlineConversion(file, sourceMime, resolved, routePanel, onDis
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        notifyDownload();
       });
       resultEl.appendChild(dlBtn);
       if (result.blob.size < file.size) {
@@ -1411,6 +1414,7 @@ async function runInlineOcr(file, routePanel, onDismiss) {
         a.download = (file.name || 'ocr').replace(/\.[^.]+$/, '') + '.txt';
         a.click();
         URL.revokeObjectURL(url);
+        notifyDownload();
       });
       actionsRow.appendChild(dlBtn);
       resultsDiv.appendChild(actionsRow);

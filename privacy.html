@@ -35,7 +35,7 @@
     <article class="prose">
       <h1>Privacy Policy</h1>
 
-      <p><strong>Last updated:</strong> February 2026</p>
+      <p><strong>Last updated:</strong> December 2026</p>
 
       <h2>How IrisFiles works</h2>
 
@@ -47,15 +47,22 @@
 
       <h2>Third-party resources</h2>
 
-      <p>Some conversion tools lazy-load open-source libraries from <strong>cdn.jsdelivr.net</strong> (a public CDN). These requests are standard HTTP fetches for JavaScript and WebAssembly files. jsDelivr's own privacy policy applies to those network requests. No file data is sent to jsDelivr or any other third party.</p>
+      <p>Some conversion tools lazy-load open-source libraries from <strong>cdn.jsdelivr.net</strong> (a public CDN), and the background remover downloads its model files from <strong>huggingface.co</strong>. These requests are standard HTTP fetches for JavaScript, WebAssembly and model files. The privacy policies of jsDelivr and Hugging Face apply to those network requests. No file data is sent to either of them or to any other third party.</p>
 
       <h2>Hosting</h2>
 
       <p>IrisFiles is hosted on Vercel as a static site. Vercel may log standard web server information (IP addresses, request timestamps, user agents) as part of normal CDN operation. IrisFiles has no access to or control over these logs. See <a href="https://vercel.com/legal/privacy-policy" target="_blank" rel="noopener">Vercel's privacy policy</a> for details.</p>
 
-      <h2>Local storage</h2>
+      <h2>What stays in your browser</h2>
 
-      <p>IrisFiles uses IndexedDB (browser-local storage) solely to pass files between pages when using the smart file dropper on the landing page. This data is temporary, stays on your device, and is deleted immediately after the target converter page reads it.</p>
+      <p>IrisFiles keeps a few things in your own browser so the site works. None of it is sent anywhere, and clearing this site's data in your browser removes all of it.</p>
+
+      <ul>
+        <li><strong>Your quality setting.</strong> The image quality you last chose is kept in localStorage under <code>cf-quality</code>.</li>
+        <li><strong>Your answer to "Did this do the job?"</strong> After a download, a tool page may ask whether it worked. Your answer (yes, not quite or dismissed) and the time you gave it are kept in localStorage under <code>iris-result-moment</code>, so you are not asked again for 30 days. The answer is not sent to IrisFiles. If you choose to report a problem, the report opens in your email app or on GitHub with only the tool's name filled in, and nothing is sent until you send it yourself.</li>
+        <li><strong>Files handed from one tool to the next.</strong> When you carry a file from the landing page or from one tool to another, it is held in IndexedDB for the length of that navigation and deleted as soon as the next page reads it.</li>
+        <li><strong>Downloaded engines.</strong> OCR language data and the background-removal models are kept in your browser's cache storage after the first download, so they do not have to be fetched again.</li>
+      </ul>
 
       <hr>
 

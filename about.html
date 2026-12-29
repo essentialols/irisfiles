@@ -45,7 +45,7 @@
 
       <h2>What it can do</h2>
 
-      <p>IrisFiles currently has over 120 tools across several categories:</p>
+      <p>IrisFiles currently has 151 tools across several categories:</p>
 
       <ul>
         <li><strong>Images:</strong> Convert between 10 formats (HEIC, AVIF, PNG, JPG, WebP, GIF, BMP, TIFF, ICO, SVG). Also compress, resize, strip EXIF data, view metadata, and combine images into an animated GIF.</li>
@@ -77,7 +77,7 @@
       <h2>Technology</h2>
 
       <ul>
-        <li><strong>HEIC decoding:</strong> <a href="https://github.com/nicolo-ribaudo/heic-to">heic-to</a> (WASM, libheif 1.21.2), lazy-loaded from CDN</li>
+        <li><strong>HEIC decoding:</strong> <a href="https://github.com/hoppergee/heic-to">heic-to</a> (WASM, libheif 1.21.2), lazy-loaded from CDN</li>
         <li><strong>Image encoding:</strong> Browser Canvas API (toBlob)</li>
         <li><strong>Video and audio processing:</strong> FFmpeg.wasm 0.12 (~10MB WASM), lazy-loaded from CDN</li>
         <li><strong>GIF encoding:</strong> gifenc (local bundle)</li>
@@ -93,7 +93,11 @@
 
       <h2>Open source</h2>
 
-      <p>The source code is available for inspection. You can verify that no files are uploaded and see exactly how each tool works.</p>
+      <p>The source code is <a href="https://github.com/essentialols/irisfiles">on GitHub</a> under the MIT license. You can verify that no files are uploaded and see exactly how each tool works. You can also check it without reading code: <a href="/verify-local-file-conversion">this guide</a> shows how to watch the network traffic of any converter in your own browser.</p>
+
+      <h2>Report a problem</h2>
+
+      <p>If a file did not convert properly or a tool you need is missing, <a href="https://github.com/essentialols/irisfiles/issues">open an issue on GitHub</a>. Say which tool you used and what happened. Please do not attach private files.</p>
     </article>
   </main>
 

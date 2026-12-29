@@ -7,7 +7,8 @@
     "build": "bash build.sh",
     "dev": "node test/server.mjs 3000",
     "start": "node test/server.mjs 3000",
-    "test": "node test/archive-name.mjs && node test/rtf-codepages.mjs && node test/validate.mjs && node test/seo-treatment.mjs",
+    "test": "node test/archive-name.mjs && node test/rtf-codepages.mjs && npm run test:unit && node test/validate.mjs && node test/seo-treatment.mjs",
+    "test:unit": "node --test test/result-moment.mjs test/result-moment-ui.mjs test/download-hook.mjs test/ui-convert-one.mjs test/trust-claims.mjs test/license.mjs test/licensing-service.mjs test/pro.mjs test/pro-ui.mjs test/pro-switch.mjs test/folder-core.mjs",
     "test:e2e": "npx playwright test"
   },
   "devDependencies": {

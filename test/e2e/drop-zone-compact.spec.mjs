@@ -25,7 +25,7 @@ test.describe('Converter drop zone compaction', () => {
     await page.locator('#file-input').setInputFiles(fixture('sample.jpg'));
 
     await expect(dropZone).toHaveClass(/compact/);
-    await expect(page.locator('.file-item__status.error')).toContainText('Expected image/png', { timeout: 10000 });
+    await expect(page.locator('.file-item__status.error')).toContainText('This is a JPG file, and this page converts PNG', { timeout: 10000 });
 
     await page.locator('.btn-remove').click();
     await expect(page.locator('.file-item')).toHaveCount(0);

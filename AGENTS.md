@@ -25,7 +25,8 @@ Root project. `package.json` pins no Node version; the scripts use `import.meta.
 | Install | `npm install` | Dev dependencies only (serve, serve-handler, Playwright, esbuild, and the libraries `build.sh` bundles) |
 | Dev server | `npm run dev` (same as `npm start`) | `node test/server.mjs 3000`: serves the root with the headers from `vercel.json`, CSP included |
 | Plain preview | `npx serve . -p 3000` | No `vercel.json` headers; `serve.json` turns on clean URLs |
-| Unit + validation | `npm test` | Runs `test/archive-name.mjs`, `test/rtf-codepages.mjs`, `test/validate.mjs`, `test/seo-treatment.mjs` in that order. `validate.mjs` starts `npx serve . -p 3987` itself |
+| Unit + validation | `npm test` | Runs `test/archive-name.mjs`, `test/rtf-codepages.mjs`, `npm run test:unit`, `test/validate.mjs`, `test/seo-treatment.mjs` in that order. `validate.mjs` starts `npx serve . -p 3987` itself |
+| Unit only | `npm run test:unit` | `node --test` over the result-moment, download-hook, trust-claims, licence, licensing-service, pro and folder specs. No server, browser or network |
 | End to end | `npm run test:e2e` | `npx playwright test`, Chromium only, `test/e2e/`, starts `node test/server.mjs` on port 3988 |
 | Build vendored files | `npm run build` (`bash build.sh`) | Rewrites `wasm/heic/heic-to.csp.js`, `js/fflate.min.js`, `js/gifenc.min.js` from `node_modules` |
 | Stylesheet version | `node scripts/css-version.mjs` / `--write` | Prints the expected `?v=` hash / rewrites every reference to it |
@@ -98,6 +99,17 @@ README.md, ARCHITECTURE.md, THIRD_PARTY.md, LICENSE
   batches.
 - **Files stay on the device.** No analytics, no uploads. Do not add a network request that carries
   user file data, and do not add third-party script hosts.
+- **Every download path reports itself.** Code that sets `a.download` must call `notifyDownload()`
+  from `js/result-moment.js` after the click (use `downloadBlob()` from `converter.js` where
+  possible). `test/download-hook.mjs` fails for a path that does not. The call never throws.
+- **The paid tier is off and must stay unloaded while off.** `js/pro-config.js` ships with
+  `enabled: false`. `pro.js`, `pro-ui.js`, `folder-mode.js`, `folder-core.js` and `license.js` may
+  only be reached through a dynamic `import()` behind `proIsLive()`; `test/pro-switch.mjs` walks
+  every page's import graph to enforce it. Do not flip the switch, set a price or add a key: those
+  are the owner's steps, listed in `scripts/licensing/README.md`.
+- **What the pages say about storage and the site is tested.** `test/trust-claims.mjs` ties
+  `about.html` and `privacy.html` to the code (tool count, source link, every localStorage key).
+  A new stored key needs a line in `privacy.html`.
 
 ### Adding or changing a page
 

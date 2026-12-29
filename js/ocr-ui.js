@@ -7,6 +7,7 @@ import { ocrPdf, getAvailableLanguages, getCachedLanguages } from './ocr-engine.
 import { loadPendingFiles } from './smart-drop.js';
 import { checkWorkload } from './device-tier.js';
 import { showPersistentNotice } from './notice-ui.js';
+import { notifyDownload } from './result-moment.js';
 
 let dropZone, fileInput, fileList, langSelect, actionBtn, clearBtn;
 let progressArea, progressStatus, progressBar;
@@ -147,6 +148,7 @@ function downloadTxt() {
   a.download = (currentFile ? currentFile.name.replace(/\.[^.]+$/, '') : 'ocr-result') + '.txt';
   a.click();
   URL.revokeObjectURL(url);
+  notifyDownload();
 }
 
 function showNotice(msg) {

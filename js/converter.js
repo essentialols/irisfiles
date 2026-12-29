@@ -4,6 +4,7 @@
  */
 
 import { convertHeicFile } from './heic-worker.js';
+import { notifyDownload } from './result-moment.js';
 
 const FORMAT_SIGNATURES = [
   { mime: 'image/heic',  ext: 'heic', offsets: [[4, [0x66,0x74,0x79,0x70,0x68,0x65,0x69,0x63]],  // ftypheic
@@ -579,6 +580,7 @@ export function downloadBlob(blob, filename) {
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  notifyDownload();
 }
 
 /**
